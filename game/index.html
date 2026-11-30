@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sluicevale — a hydraulic voxel sandbox</title>
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317241f'/%3E%3Cpath d='M6 20h20v4H6z' fill='%235fe0cd'/%3E%3Cpath d='M9 8h14v10H9z' fill='%23edc379'/%3E%3C/svg%3E" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="world"></canvas>
+
+  <div id="hud">
+    <header id="topbar">
+      <section class="panel spring-panel">
+        <div class="label">Spring Head</div>
+        <div class="bar"><i id="spring-fill"></i></div>
+        <div class="hearts" id="hearts"></div>
+      </section>
+      <section class="panel mills-panel">
+        <div class="label">Timber Watermills</div>
+        <div class="pips" id="mill-pips"></div>
+        <div class="mill-count"><b id="mill-count">0</b><span>/ 5</span></div>
+      </section>
+      <section class="panel score-panel">
+        <div class="row"><span>Valley greened</span><b id="green-pct">0%</b></div>
+        <div class="row"><span>Score</span><b id="score">0</b></div>
+      </section>
+    </header>
+
+    <div id="crosshair"><i></i></div>
+    <div id="toasts"></div>
+    <div id="hint"></div>
+
+    <footer id="hotbar-wrap">
+      <div id="block-name"></div>
+      <div id="hotbar"></div>
+      <div id="hotbar-help">1–6 select &middot; wheel cycles &middot; LMB mine &middot; RMB place</div>
+    </footer>
+  </div>
+
+  <div id="title-screen" class="screen">
+    <div class="title-card">
+      <div class="eyebrow">An aqueduct sandbox</div>
+      <h1>SLUICE<span>VALE</span></h1>
+      <p class="tagline">The mountain spring is running. The valley is dry.<br />Build the water's road.</p>
+      <div class="controls">
+        <div><kbd>W A S D</kbd><span>walk the terraces</span></div>
+        <div><kbd>Space</kbd><span>jump &middot; swim</span></div>
+        <div><kbd>Shift</kbd><span>sprint</span></div>
+        <div><kbd>LMB</kbd><span>mine blocks</span></div>
+        <div><kbd>RMB</kbd><span>place blocks</span></div>
+        <div><kbd>1–6</kbd><span>choose a block</span></div>
+      </div>
+      <button id="start-button" class="gold-button">Enter the valley</button>
+      <p class="brief">Lead flowing water into the intake flumes of all five timber watermills before the Spring Head drains away.</p>
+    </div>
+    <div class="title-foot">A quiet canyon, a bright hour, one rule bent: <b>every block you move reroutes the water.</b></div>
+  </div>
+
+  <div id="pause-screen" class="screen hidden">
+    <div class="title-card small">
+      <div class="eyebrow">Paused</div>
+      <h2>The spring still runs.</h2>
+      <p class="tagline">Click the valley to keep building.</p>
+      <button id="resume-button" class="gold-button">Resume</button>
+    </div>
+  </div>
+
+  <div id="over-screen" class="screen hidden">
+    <div class="title-card small">
+      <div class="eyebrow danger">The spring ran dry</div>
+      <h2>THE SPRING<br /><span>RAN DRY</span></h2>
+      <p class="tagline" id="over-line">The terraces keep their dust.</p>
+      <div class="stats" id="over-stats"></div>
+      <button id="over-button" class="gold-button">Restart &middot; R</button>
+    </div>
+  </div>
+
+  <div id="win-screen" class="screen hidden">
+    <div class="title-card small">
+      <div class="eyebrow">Five wheels turning</div>
+      <h2>VALLEY<br /><span>RESTORED</span></h2>
+      <p class="tagline" id="win-line">Green climbs the canyon behind the water.</p>
+      <div class="stats" id="win-stats"></div>
+      <button id="win-button" class="gold-button">Restart &middot; R</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
