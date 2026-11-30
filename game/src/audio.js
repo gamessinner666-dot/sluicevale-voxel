@@ -126,6 +126,13 @@ export class Audio {
     this.tone(146.8, 1.4, 'triangle', 0.05, -60);
   }
 
+  /** M mutes the whole mix and tells the HUD which way it went. */
+  toggle() {
+    this.enabled = !this.enabled;
+    if (this.master) this.master.gain.setTargetAtTime(this.enabled ? 0.5 : 0, this.ctx.currentTime, 0.03);
+    return this.enabled;
+  }
+
   setRiver(amount) {
     if (!this.ambient || !this.ctx) return;
     const target = 0.05 + Math.min(0.2, amount * 0.00012);

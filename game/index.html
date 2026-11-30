@@ -38,27 +38,47 @@
     <footer id="hotbar-wrap">
       <div id="block-name"></div>
       <div id="hotbar"></div>
-      <div id="hotbar-help">1–6 select &middot; wheel cycles &middot; LMB mine &middot; RMB place</div>
+      <div id="hotbar-help">WASD Move &middot; Space Jump &middot; Shift Sprint &middot; LMB Mine &middot; RMB Place &middot; 1-6 Blocks &middot; M Sound &middot; R Restart</div>
     </footer>
   </div>
 
   <div id="title-screen" class="screen">
-    <div class="title-card">
+    <div class="title-layer">
       <div class="eyebrow">An aqueduct sandbox</div>
-      <h1>SLUICE<span>VALE</span></h1>
-      <p class="tagline">The mountain spring is running. The valley is dry.<br />Build the water's road.</p>
-      <div class="controls">
-        <div><kbd>W A S D</kbd><span>walk the terraces</span></div>
-        <div><kbd>Space</kbd><span>jump &middot; swim</span></div>
-        <div><kbd>Shift</kbd><span>sprint</span></div>
-        <div><kbd>LMB</kbd><span>mine blocks</span></div>
-        <div><kbd>RMB</kbd><span>place blocks</span></div>
-        <div><kbd>1–6</kbd><span>choose a block</span></div>
-      </div>
-      <button id="start-button" class="gold-button">Enter the valley</button>
-      <p class="brief">Lead flowing water into the intake flumes of all five timber watermills before the Spring Head drains away.</p>
+      <svg class="crest" viewBox="0 0 920 268" role="img" aria-label="Sluicevale">
+        <defs>
+          <linearGradient id="crest-gold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff9e6" />
+            <stop offset="0.38" stop-color="#f4d199" />
+            <stop offset="0.62" stop-color="#c6934c" />
+            <stop offset="1" stop-color="#fbe6ba" />
+          </linearGradient>
+          <linearGradient id="crest-aqua" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#2a8f8c" />
+            <stop offset="0.5" stop-color="#8af4e2" />
+            <stop offset="1" stop-color="#2a8f8c" />
+          </linearGradient>
+          <filter id="crest-shadow" x="-15%" y="-25%" width="130%" height="170%">
+            <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#1c1207" flood-opacity="0.66" />
+          </filter>
+        </defs>
+        <g filter="url(#crest-shadow)">
+          <path d="M96 226 Q 244 156 460 156 Q 676 156 824 226" fill="none" stroke="url(#crest-aqua)" stroke-width="9" stroke-linecap="round" opacity="0.92" />
+          <path d="M120 236 Q 262 178 460 178 Q 658 178 800 236" fill="none" stroke="#e9fff9" stroke-width="2" stroke-linecap="round" opacity="0.55" />
+          <circle cx="140" cy="238" r="4" fill="#9df6e6" opacity="0.85" />
+          <circle cx="782" cy="238" r="3" fill="#9df6e6" opacity="0.7" />
+          <text x="460" y="152" text-anchor="middle" textLength="792" lengthAdjust="spacingAndGlyphs"
+                font-family="Georgia, 'Times New Roman', serif" font-size="126" letter-spacing="5"
+                fill="#241505" opacity="0.5" transform="translate(0,8)">SLUICEVALE</text>
+          <text x="460" y="152" text-anchor="middle" textLength="792" lengthAdjust="spacingAndGlyphs"
+                font-family="Georgia, 'Times New Roman', serif" font-size="126" letter-spacing="5"
+                fill="url(#crest-gold)" stroke="#3a2410" stroke-width="2.6" paint-order="stroke">SLUICEVALE</text>
+        </g>
+      </svg>
+      <p class="tagline-pill">The mountain spring is running. The valley is dry. Build the water's road.</p>
     </div>
-    <div class="title-foot">A quiet canyon, a bright hour, one rule bent: <b>every block you move reroutes the water.</b></div>
+    <button id="start-button" class="gold-button title-cta">Enter the valley</button>
+    <div class="controls-strip">WASD Move <b>&middot;</b> Space Jump <b>&middot;</b> Shift Sprint <b>&middot;</b> LMB Mine <b>&middot;</b> RMB Place <b>&middot;</b> 1-6 Blocks <b>&middot;</b> M Sound <b>&middot;</b> R Restart</div>
   </div>
 
   <div id="pause-screen" class="screen hidden">

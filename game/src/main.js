@@ -5,12 +5,13 @@ import { Irrigation } from './irrigation.js';
 import { Watermills } from './waterwheels.js';
 import * as THREE from 'three';
 import { createAtlas, createWaterTexture, createCloudTexture, createSunTexture } from './textures.js';
-import { generateWorld, W, D, AIR, AQUEDUCT, HOTBAR } from './world.js';
+import { generateWorld, HOTBAR } from './world.js';
 import { ChunkRenderer } from './mesher.js';
 import { Player } from './player.js';
 import { Hud } from './hud.js';
 import { Effects } from './effects.js';
 import { Audio } from './audio.js';
+import { runShot } from './shots.js';
 
 const SEED = 1993;
 const SUN_DIR = new THREE.Vector3(0.52, 0.72, 0.24).normalize();
@@ -110,22 +111,32 @@ const clouds = new THREE.Group();
 }
 scene.add(clouds);
 
-// Distant mesas close the horizon: scenery only, never walked on, softened by the haze.
+// Distant horizon: layered, terraced cliffs built of stacked boxes in shrinking shoulders, so
+// the skyline reads as carved voxel rock rather than smooth cones, and each layer is mixed
+// further into the warm haze the farther out it stands.
 {
-  const rock = new THREE.MeshLambertMaterial({ color: 0xac7c52, flatShading: true });
-  const rockLight = new THREE.MeshLambertMaterial({ color: 0xbb8b5e, flatShading: true });
-  for (let i = 0; i < 18; i++) {
-    const angle = (i / 18) * Math.PI * 2 + 0.2;
-    const radius = 132 + (i % 5) * 18;
-    const height = 26 + ((i * 37) % 40);
-    const width = 20 + (i % 4) * 8;
-    const mesa = new THREE.Mesh(
-      new THREE.CylinderGeometry(width * 0.72, width, height, 6, 1, false),
-      i % 2 === 0 ? rock : rockLight,
-    );
-    mesa.position.set(28 + Math.cos(angle) * radius, height / 2 - 10, 28 + Math.sin(angle) * radius);
-    mesa.rotation.y = i * 0.7;
-    scene.add(mesa);
+  const near = new THREE.Color(0xc79a68);
+  const haze = new THREE.Color(0xf4d7a6);
+  const strata = 17;
+  for (let i = 0; i < strata; i++) {
+    const angle = (i / strata) * Math.PI * 2 + 0.14;
+    const radius = 112 + (i % 4) * 24;
+    const height = 48 + ((i * 43) % 32);
+    const width = 32 + (i % 3) * 15;
+    const tint = near.clone().lerp(haze, Math.min(0.8, 0.22 + radius / 260));
+    const rockMat = new THREE.MeshLambertMaterial({ color: tint, flatShading: true });
+    for (let s = 0; s < 4; s++) {
+      const w = width * (1 - s * 0.19);
+      const h = height * (0.26 + s * 0.015);
+      const block = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * 0.74), rockMat);
+      block.position.set(
+        28 + Math.cos(angle) * radius + Math.cos(angle + 1.6) * s * 4,
+        s * h * 0.78 - 8 + h * 0.5,
+        28 + Math.sin(angle) * radius + Math.sin(angle + 1.6) * s * 4,
+      );
+      block.rotation.y = angle + i * 0.5 + s * 0.14;
+      scene.add(block);
+    }
   }
 }
 
@@ -159,6 +170,11 @@ class Game {
     this.waterTexture = createWaterTexture();
     this.camera = camera;
     this.scene = scene;
+    this.skyUniforms = skyUniforms;
+    this.sunLight = sunLight;
+    this.hemi = hemi;
+    this.renderer = renderer;
+    this.clouds = clouds;
     this.hud = new Hud(atlas.canvas);
     this.audio = new Audio();
     this.effects = null;
@@ -177,7 +193,8 @@ class Game {
 
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyR' && (this.state === 'over' || this.state === 'won')) this.restart();
+      if (e.code === 'KeyR' && this.state !== 'title' && this.state !== 'staged') this.restart();
+      if (e.code === 'KeyM') this.toggleSound();
       if (e.code === 'Escape' && this.state === 'playing') this.pause();
     });
 
@@ -187,6 +204,11 @@ class Game {
       this.hud.showTitle();
       this.setTitleCamera(0);
     }
+  }
+
+  toggleSound() {
+    const enabled = this.audio.toggle();
+    this.hud.toast(enabled ? 'Sound on' : 'Sound off', enabled ? '' : 'bad');
   }
 
   newRun() {
@@ -353,15 +375,15 @@ class Game {
   }
 
   setTitleCamera(elapsed) {
-    const sway = Math.sin(elapsed * 0.16) * 1.6;
-    camera.position.set(35.5 + sway, 15.4 + Math.sin(elapsed * 0.3) * 0.25, 45.5 - sway * 0.4);
-    camera.lookAt(23, 11.2, 32.5);
-    camera.rotation.z = Math.sin(elapsed * 0.11) * 0.008;
+    const sway = Math.sin(elapsed * 0.13) * 2.4;
+    camera.position.set(35.2 + sway, 19.6 + Math.sin(elapsed * 0.27) * 0.3, 46.8 - sway * 0.5);
+    camera.lookAt(21.5, 12.4, 28.5);
+    camera.rotation.z = Math.sin(elapsed * 0.11) * 0.006;
   }
 
   update(dt) {
     this.elapsed += this.state === 'playing' ? dt : 0;
-    const simulate = this.state !== 'paused' && this.state !== 'over' && this.state !== 'won';
+    const simulate = this.state !== 'paused' && this.state !== 'over' && this.state !== 'won' && !this.mode;
 
     if (simulate) {
       this.waterAcc += dt;
@@ -378,6 +400,7 @@ class Game {
           this.effects.bloom({ x: bloom.x + 0.5, y: bloom.y + 1, z: bloom.z + 0.5 }, bloom.meadow ? 4 : 2);
         }
         if (blooms.length > 0) this.chunks.flush();
+        this.effects.mist(this.hydraulics.splashes);
       }
     }
 
@@ -399,7 +422,7 @@ class Game {
     }
 
     this.hudAcc += dt;
-    if (this.hudAcc > 0.12 && (this.state === 'playing' || this.mode)) {
+    if (this.hudAcc > 0.12 && this.state === 'playing') {
       this.hudAcc = 0;
       this.hud.update({
         spring: this.spring,
@@ -423,7 +446,7 @@ class Game {
     sky.position.copy(camera.position);
     sunSprite.position.copy(camera.position).add(SUN_DIR.clone().multiplyScalar(240));
     renderer.render(scene, camera);
-    if (this.state === 'playing') this.player.renderViewmodel(renderer);
+    if (this.player.active) this.player.renderViewmodel(renderer);
   }
 
   // ---- screenshot scenes: real game states, posed and primed -----------------------------
@@ -432,131 +455,7 @@ class Game {
     this.state = 'staged';
     this.hud.showPlaying();
     this.player.disarm();
-
-    if (name === 'dry') this.stageDry();
-    else if (name === 'win') this.stageWin();
-    else if (name === 'mill') this.stageMill();
-    else if (name === 'title') this.stageTitle();
-    else if (name === 'cover') this.stageCover();
-    else this.finishShot(0);
-  }
-
-  growCanal(x, y, z, length, dx, dz) {
-    for (let i = 0; i < length; i++) {
-      const cx = x + i * dx;
-      const cz = z + i * dz;
-      this.world.set(cx, y, cz, AQUEDUCT);
-      if (dz === 0) {
-        this.world.set(cx, y + 1, cz - 1, AQUEDUCT);
-        this.world.set(cx, y + 1, cz + 1, AQUEDUCT);
-      } else {
-        this.world.set(cx - 1, y + 1, cz, AQUEDUCT);
-        this.world.set(cx + 1, y + 1, cz, AQUEDUCT);
-      }
-      this.hydraulics.seed(cx, y + 1, cz, 7);
-      for (let k = 0; k < 3; k++) this.hydraulics.seed(cx, y + 1, cz + (k - 1) * (dz === 0 ? 1 : 0), 7);
-    }
-    for (let k = 0; k < 3; k++) this.hydraulics.seed(x, y + 1, z, 7);
-    this.chunks.flush();
-    this.irrigation.soak(this.hydraulics, 150);
-    this.chunks.flush();
-  }
-
-  stageCover() {
-    const canalY = this.world.surfaceY(29, 44);
-    this.growCanal(29, canalY, 44, 11, 1, 0);
-    this.mills.forcePower(3);
-    this.millCount = 1;
-    this.irrigation.soak(this.hydraulics, 240);
-    this.chunks.flush();
-    this.spring = 68;
-    this.score = 285;
-    camera.position.set(38, 25, 52);
-    camera.lookAt(22, 13.5, 30);
-    camera.rotation.z = 0;
-    this.hud.update({
-      spring: this.spring, hearts: 3, mills: this.millCount,
-      greened: this.irrigation.percent, score: this.score,
-      counts: this.player.counts, selected: 0,
-      hint: 'Walled channels carry water at full head; bare ground drinks it and blooms green.',
-    });
-    this.finishShot(40);
-  }
-
-  stageMill() {
-    const mill = this.gen.mills[3];
-    this.mills.forcePower(3);
-    this.millCount = this.mills.poweredCount;
-    this.irrigation.soak(this.hydraulics, 170);
-    this.chunks.flush();
-    this.spring = 61;
-    this.score = 265;
-    camera.position.set(mill.x + 13, mill.y + 7, mill.z + 13);
-    camera.lookAt(mill.x, mill.y + 1.6, mill.z);
-    camera.rotation.z = 0;
-    this.hud.update({
-      spring: this.spring, hearts: 3, mills: this.millCount,
-      greened: this.irrigation.percent, score: this.score,
-      counts: this.player.counts, selected: 3,
-      hint: 'Water in the flume turns the wheel, lights the brass beacon, and returns 16% head.',
-    });
-    this.finishShot(40);
-  }
-
-  stageTitle() {
-    this.spring = 88;
-    this.score = 120;
-    this.millCount = 1;
-    if (this.gen.mills[1]) this.mills.forcePower(1);
-    this.irrigation.soak(this.hydraulics, 160);
-    this.chunks.flush();
-    this.hud.showTitle();
-    camera.position.set(40, 24, 50);
-    camera.lookAt(22, 12.5, 30);
-    camera.rotation.z = 0.004;
-    this.finishShot(20);
-  }
-
-  stageDry() {
-    this.spring = 0;
-    this.score = 210;
-    this.millCount = 2;
-    this.player.hearts = 3;
-    if (this.gen.mills[1]) this.mills.forcePower(1);
-    this.irrigation.soak(this.hydraulics, 60);
-    this.chunks.flush();
-    this.selectCamera(this.gen.spawn, { x: this.gen.deck.y, y: 12, z: this.gen.deck.z });
-    this.hud.showEnd('over', {
-      mills: 2, greened: 23, score: 210, time: '2:47',
-      line: 'The last thread of water sank into the ochre.',
-    });
-    this.finishShot(20);
-  }
-
-  stageWin() {
-    this.spring = 52;
-    this.score = 912;
-    this.millCount = 5;
-    for (let i = 0; i < this.gen.mills.length; i++) {
-      if (this.gen.mills[i]) {
-        this.growCanal(this.gen.mills[i].x - 7, this.gen.mills[i].y - 1, this.gen.mills[i].z + 4, 8, 1, 0);
-        this.mills.forcePower(i);
-      }
-    }
-    this.irrigation.soak(this.hydraulics, 120);
-    this.chunks.flush();
-    this.selectCamera(this.gen.spawn, { x: 24, y: 10, z: 32 });
-    this.hud.showEnd('win', {
-      mills: 5, greened: this.irrigation.percent, score: 912, time: '4:31',
-      line: 'Green climbs the canyon behind the water.',
-    });
-    this.finishShot(30);
-  }
-
-  selectCamera(eye, target) {
-    camera.position.set(eye.x, eye.y + 2.4, eye.z);
-    camera.lookAt(target.x, target.y, target.z);
-    camera.rotation.z = 0;
+    runShot(this, name);
   }
 
   finishShot(frames) {

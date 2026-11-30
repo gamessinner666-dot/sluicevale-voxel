@@ -1,7 +1,9 @@
-// One instanced mesh carries every chip of debris, every wildflower spark and every splash.
+// One instanced mesh carries every chip of debris and wildflower spark; a second, translucent
+// instanced mesh carries the cool spray that rises where a waterfall or wheel hits water.
 import * as THREE from 'three';
 
 const MAX = 240;
+const MIST_MAX = 110;
 
 export class Effects {
   constructor(scene) {
@@ -14,7 +16,21 @@ export class Effects {
     this.mesh.count = 0;
     scene.add(this.mesh);
 
+    const mistGeo = new THREE.BoxGeometry(0.34, 0.34, 0.34);
+    const mistMat = new THREE.MeshBasicMaterial({
+      color: 0xe8fff8,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    this.mistMesh = new THREE.InstancedMesh(mistGeo, mistMat, MIST_MAX);
+    this.mistMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mistMesh.frustumCulled = false;
+    this.mistMesh.count = 0;
+    scene.add(this.mistMesh);
+
     this.particles = [];
+    this.mists = [];
     this.dummy = new THREE.Object3D();
     this.color = new THREE.Color();
     this.scene = scene;
@@ -69,6 +85,30 @@ export class Effects {
     }
   }
 
+  mistPoint(position) {
+    if (this.mists.length >= MIST_MAX) return;
+    const life = 1.1 + Math.random() * 0.9;
+    this.mists.push({
+      x: position.x + (Math.random() - 0.5) * 1.1,
+      y: position.y + Math.random() * 0.5,
+      z: position.z + (Math.random() - 0.5) * 1.1,
+      vx: (Math.random() - 0.5) * 0.8,
+      vy: 0.7 + Math.random() * 0.9,
+      vz: (Math.random() - 0.5) * 0.8,
+      life,
+      maxLife: life,
+      size: 0.6 + Math.random() * 0.8,
+    });
+  }
+
+  /** A batch of waterfall splashes: two plumes each, so a fall keeps a soft white halo. */
+  mist(positions, budget = 2) {
+    if (!this.enabled || !positions || positions.length === 0) return;
+    for (let i = 0; i < budget; i++) {
+      this.mistPoint(positions[(Math.random() * positions.length) | 0]);
+    }
+  }
+
   update(dt) {
     let write = 0;
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -100,12 +140,39 @@ export class Effects {
     this.mesh.count = write;
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+
+    let mistWrite = 0;
+    for (let i = this.mists.length - 1; i >= 0; i--) {
+      const m = this.mists[i];
+      m.life -= dt;
+      if (m.life <= 0) {
+        this.mists.splice(i, 1);
+        continue;
+      }
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.z += m.vz * dt;
+      m.vy *= 0.99;
+      const age = 1 - m.life / m.maxLife;
+      this.dummy.position.set(m.x, m.y, m.z);
+      this.dummy.rotation.set(m.life * 1.3, m.life * 1.7, 0);
+      const s = m.size * (0.5 + age * 1.7) * Math.min(1, m.life * 2.2);
+      this.dummy.scale.set(s, s * 0.6, s);
+      this.dummy.updateMatrix();
+      this.mistMesh.setMatrixAt(mistWrite, this.dummy.matrix);
+      mistWrite++;
+    }
+    this.mistMesh.count = mistWrite;
+    this.mistMesh.instanceMatrix.needsUpdate = true;
   }
 
   dispose() {
-    this.scene.remove(this.mesh);
+    this.scene.remove(this.mesh, this.mistMesh);
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
+    this.mistMesh.geometry.dispose();
+    this.mistMesh.material.dispose();
     this.particles = [];
+    this.mists = [];
   }
 }

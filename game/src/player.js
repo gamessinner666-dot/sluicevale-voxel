@@ -57,23 +57,32 @@ export class Player {
     const edges = new THREE.EdgesGeometry(geo);
     this.selection = new THREE.LineSegments(
       edges,
-      new THREE.LineBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.95, depthTest: false }),
+      new THREE.LineBasicMaterial({ color: 0xfffdf0, transparent: true, opacity: 1, depthTest: false }),
     );
-    this.selection.renderOrder = 6;
+    this.selection.renderOrder = 7;
     this.selection.visible = false;
     this.scene.add(this.selection);
 
+    this.selectionHalo = new THREE.LineSegments(
+      edges,
+      new THREE.LineBasicMaterial({ color: 0x4ff0d8, transparent: true, opacity: 0.8, depthTest: false }),
+    );
+    this.selectionHalo.scale.setScalar(1.03);
+    this.selectionHalo.renderOrder = 6;
+    this.selectionHalo.visible = false;
+    this.scene.add(this.selectionHalo);
+
     this.selectionFill = new THREE.Mesh(
       geo,
-      new THREE.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.09, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: 0xd8fff4, transparent: true, opacity: 0.16, depthWrite: false, depthTest: false }),
     );
     this.selectionFill.visible = false;
     this.selectionFill.renderOrder = 5;
     this.scene.add(this.selectionFill);
 
     this.crack = new THREE.Mesh(
-      new THREE.BoxGeometry(1.01, 1.01, 1.01),
-      new THREE.MeshBasicMaterial({ map: this.crackTextures[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+      new THREE.BoxGeometry(1.02, 1.02, 1.02),
+      new THREE.MeshBasicMaterial({ map: this.crackTextures[0], transparent: true, opacity: 0.96, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     );
     this.crack.visible = false;
     this.crack.renderOrder = 4;
@@ -114,14 +123,14 @@ export class Player {
     pick.rotation.z = -0.34;
     this.tool.add(pick);
 
-    this.tool.position.set(0.37, -0.36, -0.72);
+    this.tool.position.set(0.44, -0.4, -0.7);
     this.tool.rotation.set(-0.22, 0.42, -0.3);
-    this.tool.scale.setScalar(0.92);
+    this.tool.scale.setScalar(0.9);
     this.viewScene.add(this.tool);
 
     this.heldMaterials = new Map();
-    this.heldBlock = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.19, 0.19), this.materialsFor(HOTBAR[0]));
-    this.heldBlock.position.set(0.61, -0.43, -0.92);
+    this.heldBlock = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.21, 0.21), this.materialsFor(HOTBAR[0]));
+    this.heldBlock.position.set(0.49, -0.4, -0.84);
     this.heldBlock.rotation.set(0.3, 0.7, 0.15);
     this.viewScene.add(this.heldBlock);
   }
@@ -218,6 +227,7 @@ export class Player {
     this.mining = false;
     this.placing = false;
     this.selection.visible = false;
+    this.selectionHalo.visible = false;
     this.selectionFill.visible = false;
     this.crack.visible = false;
   }
@@ -339,10 +349,10 @@ export class Player {
 
     this.swing = Math.max(0, this.swing - dt * 4.2);
     const bob = Math.sin(this.walkTime) * (moving > 0.4 ? 0.014 : 0.004);
-    this.tool.position.set(0.37 + bob * 0.5, -0.36 + Math.abs(bob), -0.72);
+    this.tool.position.set(0.44 + bob * 0.5, -0.4 + Math.abs(bob), -0.7);
     this.tool.rotation.set(-0.22 + Math.sin(this.walkTime * 0.5) * 0.02 - this.swing * 0.9, 0.42, -0.3 + this.swing * 0.25);
     this.heldBlock.rotation.y += dt * 0.7;
-    this.heldBlock.position.y = -0.43 + bob * 0.8;
+    this.heldBlock.position.y = -0.4 + bob * 0.8;
   }
 
   moveAxis(axis, amount) {
@@ -431,11 +441,14 @@ export class Player {
     this.target = this.raycast();
     if (this.target) {
       this.selection.visible = true;
+      this.selectionHalo.visible = true;
       this.selectionFill.visible = true;
       this.selection.position.set(this.target.x + 0.5, this.target.y + 0.5, this.target.z + 0.5);
+      this.selectionHalo.position.copy(this.selection.position);
       this.selectionFill.position.copy(this.selection.position);
     } else {
       this.selection.visible = false;
+      this.selectionHalo.visible = false;
       this.selectionFill.visible = false;
     }
   }
@@ -546,8 +559,9 @@ export class Player {
   }
 
   dispose() {
-    this.scene.remove(this.selection, this.selectionFill, this.crack);
+    this.scene.remove(this.selection, this.selectionHalo, this.selectionFill, this.crack);
     this.selection.geometry.dispose();
+    this.selectionHalo.geometry.dispose();
     this.selectionFill.geometry.dispose();
     this.crack.geometry.dispose();
     this.crack.material.dispose();

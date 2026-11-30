@@ -98,6 +98,10 @@ export class Hud {
     this.el.hint.textContent = stats.hint ?? HINTS[Math.min(HINTS.length - 1, Math.floor(stats.mills / 1.6))];
   }
 
+  clearToasts() {
+    this.el.toastWrap.innerHTML = '';
+  }
+
   toast(text, kind = '') {
     const el = document.createElement('div');
     el.className = `toast ${kind}`;

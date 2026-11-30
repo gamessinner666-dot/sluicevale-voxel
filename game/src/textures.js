@@ -130,8 +130,8 @@ export function createAtlas() {
 
   paintTile(ctx, TILES.MEADOW, (c) => {
     drawGrass(c, 29);
-    const petals = ['#fff6e2', '#ffd9e3', '#ffe89a', '#f3b6ff'];
-    for (let i = 0; i < 7; i++) {
+    const petals = ['#ffcb52', '#8fd0ff', '#fff8ea', '#ffb238', '#ffd9e3', '#7ec4ff', '#ffe89a', '#ffffff', '#ff9a5c'];
+    for (let i = 0; i < 9; i++) {
       const x = 1 + Math.floor(hash(i, 1, 31) * 14);
       const y = 2 + Math.floor(hash(i, 2, 37) * 12);
       px(c, x, y + 1, 'rgba(30, 78, 40, 0.7)');

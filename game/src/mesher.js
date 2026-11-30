@@ -257,6 +257,23 @@ export class ChunkRenderer {
             const verts = s.slice(0, 4).map((v) => [v[0], v[1] + bottom, v[2]]);
             const sideTint = foam ? [0.5, 0.86, 0.94] : [tint[0] * 0.82, tint[1] * 0.9, tint[2] * 0.92];
             pushQuad(verts, [dx, 0, dz], sideTint, level);
+
+            // A falling column wears crisp white foam ribbons over its outer face.
+            if (foam && neighbour <= 0) {
+              const fx = dx ? x + (dx > 0 ? 1 : 0) + dx * 0.015 : 0;
+              const fz = dz ? z + (dz > 0 ? 1 : 0) + dz * 0.015 : 0;
+              for (const [c0, w] of [[0.2, 0.11], [0.46, 0.09], [0.7, 0.13]]) {
+                const strip = dx
+                  ? [[fx, y, z + c0], [fx, y, z + c0 + w], [fx, y + top, z + c0 + w], [fx, y + top, z + c0]]
+                  : [[x + c0, y, fz], [x + c0 + w, y, fz], [x + c0 + w, y + top, fz], [x + c0, y + top, fz]];
+                const mark = uvs.length;
+                pushQuad(strip, [dx, 0, dz], [1, 1, 1], level);
+                for (let k = 0; k < 4; k++) {
+                  uvs[mark + k * 2] = c0 * 3.1;
+                  uvs[mark + k * 2 + 1] = k < 2 ? 0 : 1.7;
+                }
+              }
+            }
           }
         }
       }

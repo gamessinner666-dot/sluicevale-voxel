@@ -9,6 +9,21 @@ const WOOD_DARK = new THREE.MeshLambertMaterial({ color: 0x5b3820 });
 const BRASS = new THREE.MeshLambertMaterial({ color: 0xc9a45e });
 const MARKER = new THREE.MeshBasicMaterial({ color: 0x6ff0dc, transparent: true, opacity: 0.9 });
 
+function glowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255, 226, 164, 0.95)');
+  grad.addColorStop(0.34, 'rgba(255, 190, 100, 0.4)');
+  grad.addColorStop(1, 'rgba(255, 170, 80, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export class Watermills {
   constructor(scene, world, hydraulics, effects, onPowered) {
     this.scene = scene;
@@ -94,9 +109,20 @@ export class Watermills {
     });
     this.group.add(wheel);
 
-    const lantern = new THREE.PointLight(0xffc56a, 0, 16, 2);
+    const lantern = new THREE.PointLight(0xffc56a, 0, 18, 2);
     lantern.position.set(x - 1.5, y + 4.6, z + 0.5);
     this.group.add(lantern);
+
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this.glowMap || (this.glowMap = glowTexture()),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0,
+    }));
+    halo.position.copy(lantern.position);
+    halo.scale.setScalar(4.2);
+    this.group.add(halo);
 
     const marker = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.07, 6, 24), MARKER.clone());
     marker.position.set(x + 0.5, y + 6.4, z + 0.5);
@@ -108,6 +134,7 @@ export class Watermills {
       site,
       wheel,
       lantern,
+      halo,
       marker,
       powered: false,
       spin: 0,
@@ -147,17 +174,24 @@ export class Watermills {
       mill.spin += mill.speed * dt;
       mill.wheel.rotation.x = mill.spin;
 
-      const glowTarget = mill.powered ? 2.8 : 0;
+      const glowTarget = mill.powered ? 3.6 : 0;
       mill.glow += (glowTarget - mill.glow) * Math.min(1, dt * 1.4);
       mill.lantern.intensity = mill.glow;
-      mill.marker.visible = !mill.powered;
+      mill.halo.material.opacity = Math.min(0.72, mill.glow * 0.2);
+      mill.halo.scale.setScalar(3.8 + Math.sin(elapsed * 3 + mill.index) * 0.16);
+      mill.marker.visible = !mill.powered && !this.hideMarkers;
       mill.marker.rotation.z = elapsed * 0.6;
       mill.marker.position.y = mill.site.y + 6.4 + Math.sin(elapsed * 1.2 + mill.index) * 0.14;
       mill.marker.material.opacity = 0.6 + Math.sin(elapsed * 2) * 0.2;
 
       if (mill.powered && splash && this.effects) {
-        const pos = new THREE.Vector3(mill.site.x + 0.5, mill.site.y + 3.2, mill.site.z + 0.5);
-        this.effects.splash(pos, 2);
+        const pos = new THREE.Vector3(mill.site.x + 0.5, mill.site.y + 2.6, mill.site.z + 0.5);
+        this.effects.splash(pos, 3);
+        if (Math.random() < 0.35) {
+          this.effects.spawn({ x: pos.x, y: pos.y + 1.1, z: pos.z }, 0xffd98a, {
+            spread: 2.6, lift: 3, life: 0.7, size: 0.5, gravity: 8, jitter: 0.9,
+          });
+        }
       }
     }
   }
@@ -174,7 +208,9 @@ export class Watermills {
     for (const mill of this.mills) {
       mill.marker.material.dispose();
       mill.marker.geometry.dispose();
+      mill.halo.material.dispose();
     }
+    if (this.glowMap) this.glowMap.dispose();
     this.mills = [];
     this.scene.remove(this.group);
   }

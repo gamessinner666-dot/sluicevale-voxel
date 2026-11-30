@@ -22,6 +22,7 @@ export class Hydraulics {
     this.reservoirs = [];
     this.flowing = 0;
     this.tick = 0;
+    this.splashes = [];
   }
 
   index(x, y, z) {
@@ -80,6 +81,7 @@ export class Hydraulics {
     next.fill(0);
     const nextCells = [];
     const dirty = this.world.dirty;
+    const splashes = [];
 
     for (const res of this.reservoirs) {
       if (!res.released && world.get(res.gate.x, res.gate.y, res.gate.z) !== GATE) res.released = true;
@@ -119,6 +121,11 @@ export class Hydraulics {
           if (next[b] === 0) nextCells.push(b);
           next[b] = 7;
         }
+      }
+
+      // A fall that lands on stone or in a pool throws spray at its foot.
+      if (splashes.length < 18 && lv > 3 && y > 1 && world.get(x, y - 1, z) === AIR && world.get(x, y - 2, z) !== AIR) {
+        splashes.push({ x: x + 0.5, y: y - 1.1, z: z + 0.5 });
       }
 
       // Sideways flow, one level weaker unless the floor is a carved channel.
@@ -174,6 +181,7 @@ export class Hydraulics {
     this.next = level;
     this.cells = nextCells;
     this.flowing = nextCells.length;
+    this.splashes = splashes;
     this.tick++;
     return changed;
   }
