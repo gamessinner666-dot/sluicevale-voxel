@@ -28,6 +28,19 @@ function eyeAt(game, eye, look, walk = 1.4) {
   player.updateCamera();
   player.tool.position.set(0.41, -0.33, -0.64);
   player.tool.rotation.set(-0.22 - player.swing * 0.9, 0.42, -0.3 + player.swing * 0.25);
+  player.heldBlock.visible = false;
+}
+
+/**
+ * Aims the eye exactly at a solid block, then re-aims at whatever the crosshair actually
+ * landed on, so the reticle, selection box and crack always share one block centre.
+ */
+function workOn(game, eye, target, stage) {
+  eyeAt(game, eye, { x: target.x + 0.5, y: target.y + 0.5, z: target.z + 0.5 });
+  const hit = game.player.raycast(6.4);
+  if (!hit) return null;
+  eyeAt(game, eye, { x: hit.x + 0.5, y: hit.y + 0.5, z: hit.z + 0.5 });
+  return focusBlock(game, game.player.raycast(6.4) || hit, stage);
 }
 
 /** Freezes the crosshair on the first solid block within reach and cracks it open. */
@@ -113,15 +126,16 @@ function hideMarkers(game) {
   for (const mill of game.mills.mills) mill.marker.visible = false;
 }
 
-function stats(game, { mills, green, spring, score, counts, selected = 0, hint = '' }) {
+function stats(game, { mills, green, spring, score, counts, selected = 0, hint = '', chain = 1, drought = 0 }) {
   game.spring = spring;
   game.score = score;
   game.millCount = mills;
+  game.chain = chain;
   game.irrigation.percent = green;
   game.player.counts = counts.slice();
   game.player.selected = selected;
   game.hud.clearToasts();
-  game.hud.update({ spring, hearts: 3, mills, greened: green, score, counts, selected, hint });
+  game.hud.update({ spring, hearts: 3, mills, greened: green, score, counts, selected, hint, chain, drought });
 }
 
 function cover(game) {
@@ -145,15 +159,14 @@ function cover(game) {
   game.mills.forcePower(1);
   hideMarkers(game);
 
-  const eye = { x: 34.2, y: canalY + 4.6, z: 47 };
-  const look = { x: 22, y: 12.8, z: 30 };
-  eyeAt(game, eye, look);
-  focusBlock(game, { x: 31, y: canalY + 1, z: 43, id: AQUEDUCT, normal: [0, 0, 1], distance: 5.4 }, 3);
-  for (let i = 0; i < 12; i++) {
+  // The eye looks down the carved trough, and the mattock opens the solid stone wall
+  // dead under the reticle: one aimed block for reticle, wireframe, crack and chips.
+  workOn(game, { x: 34.2, y: canalY + 4.6, z: 47 }, { x: 31, y: canalY + 1, z: 43 }, 3);
+  for (let i = 0; i < 14; i++) {
     game.effects.mistPoint({ x: 33.5, y: canalY + 1.2, z: 44.5 });
   }
   stats(game, {
-    mills: 3, green: 64, spring: 72, score: 3420,
+    mills: 3, green: 64, spring: 72, score: 3420, chain: 3, drought: 1,
     counts: [42, 38, 19, 27, 12, 8], selected: 0,
     hint: 'The trough runs full: follow it to the wheel and the meadow follows the water.',
   });
@@ -176,16 +189,15 @@ function twist(game) {
   game.mills.forcePower(3);
   hideMarkers(game);
 
-  const eye = { x: gx - 3.5, y: game.world.surfaceY(gx - 3, gz - 3) + 2.9, z: gz - 3.5 };
-  eyeAt(game, eye, { x: gx + 0.4, y: gy + 0.6, z: gz - 1.4 }, 2.6);
-  const wall = { x: gx + 1, y: gy + 1, z: gz, id: TERRACOTTA, normal: [0, 0, 1], distance: 6 };
-  focusBlock(game, game.world.get(wall.x, wall.y, wall.z) === TERRACOTTA ? wall : null, 4) || breakTarget(game, 4);
-  for (let i = 0; i < 16; i++) {
+  // Pulled back off the cistern, with the reticle and crack on a solid clay block of its wall.
+  const eye = { x: 29, y: game.world.surfaceY(29, 35) + 3.6, z: 34.6 };
+  workOn(game, eye, { x: gx + 1, y: gy, z: gz }, 4);
+  for (let i = 0; i < 18; i++) {
     game.effects.mistPoint({ x: gx + 0.5, y: gy - 0.2, z: gz - 1.6 });
   }
   stats(game, {
-    mills: 2, green: 41, spring: 84, score: 1850,
-    counts: [27, 12, 8, 19, 42, 38], selected: 3,
+    mills: 2, green: 41, spring: 84, score: 1850, chain: 2, drought: 1,
+    counts: [27, 12, 8, 19, 42, 38], selected: 2,
     hint: 'Clay gates hold whole cisterns: break one and the water picks its own road.',
   });
   game.finishShot(44);

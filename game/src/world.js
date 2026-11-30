@@ -218,6 +218,22 @@ function buildArch(world, cx, z, halfSpan, baseY, lift) {
       }
     }
   }
+  // Both springing points are driven down onto the valley wall, stepped wider at the foot,
+  // so the span is anchored in rock instead of hanging out over the fog.
+  for (const endX of [cx - halfSpan, cx + halfSpan]) {
+    let ground = H;
+    for (let dz = -2; dz <= 2; dz++) ground = Math.min(ground, world.surfaceY(endX, z + dz));
+    ground = Math.max(1, Math.min(ground, baseY - 2));
+    for (let y = ground; y <= baseY + 1; y++) {
+      const r = baseY + 1 - y < 3 ? 2 : 1;
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r + 1; dx <= r - 1; dx++) {
+          if (Math.abs(dx) + Math.abs(dz) > r + 1) continue;
+          if (world.get(endX + dx, y, z + dz) === AIR) world.set(endX + dx, y, z + dz, LIMESTONE);
+        }
+      }
+    }
+  }
 }
 
 function carveCistern(world, ox, oy, oz, gateDx, gateDz) {

@@ -23,6 +23,10 @@ export class Hydraulics {
     this.flowing = 0;
     this.tick = 0;
     this.splashes = [];
+    // The dry season: 0 while the valley is damp, rising as the sun takes the spring.
+    this.drought = 0;
+    this.evapClock = 0;
+    this.evapIndex = 0;
   }
 
   index(x, y, z) {
@@ -183,7 +187,30 @@ export class Hydraulics {
     this.flowing = nextCells.length;
     this.splashes = splashes;
     this.tick++;
+    this.evaporate();
     return changed;
+  }
+
+  /** Sun on shallow open water: one exposed puddle thins every few ticks as the drought deepens. */
+  evaporate() {
+    if (this.drought <= 0 || this.cells.length === 0) return;
+    this.evapClock += this.drought * 0.06;
+    while (this.evapClock >= 1) {
+      this.evapClock -= 1;
+      const total = this.cells.length;
+      for (let tries = 0; tries < 24; tries++) {
+        this.evapIndex = (this.evapIndex + 37) % total;
+        const i = this.cells[this.evapIndex];
+        const lv = this.level[i];
+        if (lv !== 1) continue;
+        const x = i % W;
+        const z = Math.floor(i / W) % D;
+        const y = Math.floor(i / (W * D));
+        if (this.world.get(x, y + 1, z) !== AIR) continue;
+        this.level[i] = 0;
+        break;
+      }
+    }
   }
 
   /** Pushes a fixed number of ticks without touching meshes (used while priming a scene). */

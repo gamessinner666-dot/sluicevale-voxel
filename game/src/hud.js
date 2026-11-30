@@ -5,6 +5,8 @@ import { tileIcon } from './textures.js';
 
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8.2-5.1-8.2-11A4.8 4.8 0 0 1 12 6.6 4.8 4.8 0 0 1 20.2 10c0 5.9-8.2 11-8.2 11z"/></svg>';
 
+const DROUGHT = ['Dry Season · Arid', 'High Sun · Parched', 'Scorch Surge'];
+
 const HINTS = [
   'The spring pours off the broken aqueduct. Lay a channel to carry it across the canyon.',
   'A walled channel carries water at full head; bare ochre ground drinks it and blooms green.',
@@ -30,6 +32,8 @@ export class Hud {
       millCount: document.getElementById('mill-count'),
       green: document.getElementById('green-pct'),
       score: document.getElementById('score'),
+      chain: document.getElementById('flow-chain'),
+      drought: document.getElementById('drought-badge'),
       hotbar: document.getElementById('hotbar'),
       blockName: document.getElementById('block-name'),
       hint: document.getElementById('hint'),
@@ -94,6 +98,12 @@ export class Hud {
     this.el.millCount.textContent = stats.mills;
     this.el.green.textContent = `${Math.floor(stats.greened)}%`;
     this.el.score.textContent = stats.score;
+    const chain = Math.max(1, stats.chain || 1);
+    this.el.chain.textContent = `×${chain} Flow Chain`;
+    this.el.chain.classList.toggle('lit', chain > 1);
+    const phase = Math.max(0, Math.min(2, stats.drought || 0));
+    this.el.drought.textContent = DROUGHT[phase];
+    this.el.drought.dataset.phase = phase;
     this.setCounts(stats.counts, stats.selected);
     this.el.hint.textContent = stats.hint ?? HINTS[Math.min(HINTS.length - 1, Math.floor(stats.mills / 1.6))];
   }

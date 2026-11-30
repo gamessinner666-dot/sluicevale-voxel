@@ -111,30 +111,29 @@ const clouds = new THREE.Group();
 }
 scene.add(clouds);
 
-// Distant horizon: layered, terraced cliffs built of stacked boxes in shrinking shoulders, so
-// the skyline reads as carved voxel rock rather than smooth cones, and each layer is mixed
-// further into the warm haze the farther out it stands.
+// Distant horizon: broad, low, softly stepped canyon mesas. Wide slabs stacked in shrinking
+// shoulders are mixed further into the warm haze the farther out they stand, so the skyline
+// reads as a sunlit valley rim rather than a row of pale towers.
 {
-  const near = new THREE.Color(0xc79a68);
-  const haze = new THREE.Color(0xf4d7a6);
-  const strata = 17;
-  for (let i = 0; i < strata; i++) {
-    const angle = (i / strata) * Math.PI * 2 + 0.14;
-    const radius = 112 + (i % 4) * 24;
-    const height = 48 + ((i * 43) % 32);
-    const width = 32 + (i % 3) * 15;
-    const tint = near.clone().lerp(haze, Math.min(0.8, 0.22 + radius / 260));
-    const rockMat = new THREE.MeshLambertMaterial({ color: tint, flatShading: true });
-    for (let s = 0; s < 4; s++) {
-      const w = width * (1 - s * 0.19);
-      const h = height * (0.26 + s * 0.015);
-      const block = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * 0.74), rockMat);
+  const near = new THREE.Color(0xbb8a5a);
+  const haze = new THREE.Color(0xf6dcae);
+  const ridges = 18;
+  for (let i = 0; i < ridges; i++) {
+    const angle = (i / ridges) * Math.PI * 2 + 0.12;
+    const radius = 100 + (i % 4) * 24;
+    const width = 78 + ((i * 41) % 56);
+    const height = 8 + ((i * 29) % 5);
+    const tint = near.clone().lerp(haze, Math.min(0.76, 0.42 + radius / 420));
+    const rockMat = new THREE.MeshLambertMaterial({ color: tint });
+    for (let s = 0; s < 3; s++) {
+      const w = width * (1 - s * 0.15);
+      const block = new THREE.Mesh(new THREE.BoxGeometry(w, height * 2, w * 0.62), rockMat);
       block.position.set(
-        28 + Math.cos(angle) * radius + Math.cos(angle + 1.6) * s * 4,
-        s * h * 0.78 - 8 + h * 0.5,
-        28 + Math.sin(angle) * radius + Math.sin(angle + 1.6) * s * 4,
+        28 + Math.cos(angle) * radius + Math.cos(angle + 1.6) * s * 6,
+        -11 + s * height * 1.1 + height,
+        28 + Math.sin(angle) * radius + Math.sin(angle + 1.6) * s * 6,
       );
-      block.rotation.y = angle + i * 0.5 + s * 0.14;
+      block.rotation.y = angle + i * 0.36 + s * 0.12;
       scene.add(block);
     }
   }
@@ -255,6 +254,7 @@ class Game {
     this.spring = 100;
     this.score = 0;
     this.combo = 0;
+    this.chain = 1;
     this.lastMillTime = -99;
     this.millCount = 0;
     this.elapsed = 0;
@@ -342,6 +342,7 @@ class Game {
     this.millCount = this.mills.poweredCount;
     const combo = this.elapsed - this.lastMillTime < 26;
     this.combo = combo ? this.combo + 1 : 1;
+    this.chain = Math.min(9, this.combo);
     this.lastMillTime = this.elapsed;
     this.spring = Math.min(100, this.spring + 16);
     this.score += 100 * this.combo + 25;
@@ -366,6 +367,13 @@ class Game {
   clock() {
     const s = Math.floor(this.elapsed);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  /** The dry season deepens as wheels turn: sun, parched air, then the scorch surge. */
+  droughtPhase() {
+    if (this.millCount >= 4 || this.spring < 34) return 2;
+    if (this.millCount >= 2 || this.elapsed > 75) return 1;
+    return 0;
   }
 
   resize() {
@@ -404,9 +412,12 @@ class Game {
       }
     }
 
+    const phase = this.droughtPhase();
+    this.hydraulics.drought = phase;
+
     if (this.state === 'playing') {
       this.player.update(dt);
-      const drain = 0.3 + this.elapsed * 0.0007;
+      const drain = (0.3 + this.elapsed * 0.0007) * (1 + phase * 0.6);
       this.spring = Math.max(0, this.spring - drain * dt);
       if (this.spring <= 0) this.gameOver('dry');
       this.audio.setRiver(this.hydraulics.flowing);
@@ -432,6 +443,8 @@ class Game {
         score: this.score,
         counts: this.player.counts,
         selected: this.player.selected,
+        chain: this.chain,
+        drought: phase,
         hint: this.state === 'playing' ? this.hint : undefined,
       });
     }
