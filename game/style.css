@@ -236,7 +236,7 @@ html, body {
 
 #hotbar-wrap {
   position: absolute;
-  bottom: 18px;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
